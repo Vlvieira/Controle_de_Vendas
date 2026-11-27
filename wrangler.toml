@@ -1,6 +1,10 @@
 name = "gestao-vendas-pro"
-pages_build_output_dir = "."
+main = "worker.js"
 compatibility_date = "2026-11-01"
+
+[assets]
+directory = "."
+binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
