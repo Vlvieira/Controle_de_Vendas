@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gestao-vendas-v2';
+const CACHE_NAME = 'gestao-vendas-v3';
 
 const ASSETS_TO_CACHE = [
   './',

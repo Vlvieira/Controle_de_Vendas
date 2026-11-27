@@ -177,7 +177,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Se não for rota /api/*, entrega os arquivos estáticos (HTML/CSS/JS)
     if (!url.pathname.startsWith('/api/')) {
       return env.ASSETS.fetch(request);
     }

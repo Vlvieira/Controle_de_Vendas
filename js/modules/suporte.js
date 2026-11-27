@@ -128,7 +128,7 @@ export const SuporteModule = {
       <div class="card" style="margin-bottom: 1.25rem; border-top: 4px solid #0ea5e9;">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
           <div style="flex: 1; min-width: 260px;">
-            <h3 style="margin: 0 0 0.35rem 0;">💾 Backup / Restauração de Dados</h3>
+            <h3 style="margin: 0 0 0.35rem 0;">💾 Backup e Restauração de Dados</h3>
             <p style="font-size: 0.86rem; color: #64748b; margin: 0;">
               Exporte todos os registros cadastrados (<strong>${totalProdutos}</strong> produtos, <strong>${totalClientes}</strong> clientes, <strong>${totalVendas}</strong> vendas, <strong>${totalUsuarios}</strong> usuários e históricos) para um arquivo <code>.json</code> ou importe um backup anterior para restaurar no sistema e no banco de dados.
             </p>
