@@ -13,7 +13,7 @@ const modules = {
   produtos:  { title: 'Produtos & Estoque', instance: ProdutosModule },
   clientes:  { title: 'Base de Clientes', instance: ClientesModule },
   usuarios:  { title: 'Gestão de Usuários', instance: UsuariosModule, role: 'admin' },
-  suporte:   { title: 'Suporte', instance: SuporteModule }
+  suporte:   { title: 'Suporte', instance: SuporteModule },
 };
 
 const authView = document.getElementById('auth-view');
@@ -86,12 +86,29 @@ logoutBtn.addEventListener('click', () => {
   showLogin();
 });
 
-const currentUser = Store.getCurrentUser();
-if (currentUser) {
-  startApp(currentUser);
-} else {
-  showLogin();
+async function initApp() {
+  const isDbOnline = await Store.init();
+
+  const topbarActions = document.querySelector('.topbar-actions');
+  if (topbarActions && !document.getElementById('db-status-pill')) {
+    const badge = document.createElement('span');
+    badge.id = 'db-status-pill';
+    badge.textContent = isDbOnline ? '● Banco Online (SQLite / D1)' : '● Modo Local (Offline)';
+    badge.style.cssText = isDbOnline
+      ? 'font-size:0.75rem;font-weight:700;padding:0.25rem 0.6rem;border-radius:999px;background:#dcfce7;color:#166534;'
+      : 'font-size:0.75rem;font-weight:700;padding:0.25rem 0.6rem;border-radius:999px;background:#fef3c7;color:#92400e;';
+    topbarActions.prepend(badge);
+  }
+
+  const currentUser = Store.getCurrentUser();
+  if (currentUser) {
+    startApp(currentUser);
+  } else {
+    showLogin();
+  }
 }
+
+initApp();
 
 // Registro do Service Worker para habilitar instalação como PWA
 if ('serviceWorker' in navigator) {

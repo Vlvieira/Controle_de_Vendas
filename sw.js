@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gestao-vendas-v1';
+const CACHE_NAME = 'gestao-vendas-v2';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -36,7 +36,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(event.request)

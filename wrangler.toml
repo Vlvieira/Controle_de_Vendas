@@ -1,0 +1,8 @@
+name = "gestao-vendas-pro"
+pages_build_output_dir = "."
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "db_vendas_mode"
+database_id = "991db8e3-0b95-475e-83c9-3ea210435dbe"

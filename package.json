@@ -1,0 +1,12 @@
+{
+  "name": "gestao-vendas-pro",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node server-local.js",
+    "d1:create": "wrangler d1 create gestao-vendas-db",
+    "d1:init:local": "wrangler d1 execute gestao-vendas-db --local --file=./schema.sql",
+    "d1:init:remote": "wrangler d1 execute gestao-vendas-db --remote --file=./schema.sql",
+    "deploy": "wrangler pages deploy ."
+  }
+}

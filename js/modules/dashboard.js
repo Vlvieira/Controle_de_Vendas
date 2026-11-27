@@ -56,7 +56,7 @@ function normalizarStatusPedido(status) {
     .toLowerCase();
 }
 
-function navegarParaHistoricoVendas(termoFiltro = '') {
+function abrirAbaVendas() {
   const navVendas =
     document.querySelector('[data-route="vendas"]') ||
     document.querySelector('[data-page="vendas"]') ||
@@ -72,6 +72,26 @@ function navegarParaHistoricoVendas(termoFiltro = '') {
   } else {
     window.location.hash = '#vendas';
   }
+}
+
+function navegarParaNovaVenda() {
+  abrirAbaVendas();
+
+  setTimeout(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const campoInicial =
+      document.getElementById('s-categoria') ||
+      document.getElementById('s-produto') ||
+      document.getElementById('s-cliente');
+
+    if (campoInicial && !campoInicial.disabled) {
+      campoInicial.focus();
+    }
+  }, 120);
+}
+
+function navegarParaHistoricoVendas(termoFiltro = '') {
+  abrirAbaVendas();
 
   setTimeout(() => {
     const inpBusca = document.getElementById('sales-history-search');
@@ -302,9 +322,19 @@ export const DashboardModule = {
 
     return `
       <div class="filter-bar">
-        <span style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;">
-          Período de Análise (${isAdmin ? 'Geral' : 'Minhas Vendas'}):
-        </span>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;">
+          <button
+            type="button"
+            id="btn-iniciar-venda-dash"
+            class="btn-primary"
+            style="margin-top: 0; width: auto; background: #059669; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 1rem; font-weight: 700;">
+            🛒 Iniciar Venda
+          </button>
+
+          <span style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600;">
+            Período de Análise (${isAdmin ? 'Geral' : 'Minhas Vendas'}):
+          </span>
+        </div>
 
         <div class="filter-controls-wrap">
           <div class="filter-pills">
@@ -450,6 +480,13 @@ export const DashboardModule = {
     const currentUser = Store.getCurrentUser();
     const isAdmin = currentUser?.perfil === 'admin';
 
+    const btnIniciarVenda = document.getElementById('btn-iniciar-venda-dash');
+    if (btnIniciarVenda) {
+      btnIniciarVenda.addEventListener('click', () => {
+        navegarParaNovaVenda();
+      });
+    }
+
     document.querySelectorAll('[data-period]').forEach(btn => {
       btn.addEventListener('click', () => {
         filtroAtual = btn.dataset.period;
@@ -555,11 +592,6 @@ export const DashboardModule = {
         modalPedidoSubtitulo.textContent = `Registrado em ${venda.data || '-'} • Vendedor: ${venda.vendedorNome || '-'}`;
       }
 
-      // Controle exato dos botões por etapa do pedido:
-      // - Em Separação: "Pedido em entrega" + "Fechar"
-      // - Em Entrega: "Em Separação" + "Aguardando Pagamento" + "Fechar"
-      // - Aguardando Pagamento: "Pedido em entrega" + "Pedido Finalizado" + "Fechar"
-      // - Finalizado: apenas "Fechar"
       if (btnVoltarSeparacao) {
         btnVoltarSeparacao.classList.toggle('hidden', !isEntrega);
       }

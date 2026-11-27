@@ -178,7 +178,7 @@ function construirLinhaDoTempoVenda(venda) {
   eventos.push({
     icone: '📝',
     titulo: 'Solicitação do Pedido Registrada',
-    descricao: `Pedido criado com pagamento via ${pagamentoTexto}${isPrazo && venda.dataVencimento ? ` (Venc.: ${formatarDataBR(venda.dataVencimento)})` : ''}.`,
+    descricao: `Pedido criado com pagamento via ${pagamentoTexto}${isPrazo && venda.dataVencimento ? ` (Venc.: ${formatarDataBR(venda.dataVencimento)})` : ''}${venda.observacao ? ` • Obs.: ${venda.observacao}` : ''}.`,
     dataHora: venda.data || '-',
     usuario: venda.vendedorNome || '-',
     cor: '#2563eb'
@@ -304,8 +304,9 @@ function filtrarVendasHistorico(vendas, termo) {
     const status = v.status || '';
     const vendedor = v.vendedorNome || '';
     const data = v.data || '';
+    const observacao = v.observacao || '';
 
-    const textoCompleto = `${pedidoId} ${cliente} ${itensTexto} ${pagamento} ${status} ${vendedor} ${data}`.toLowerCase();
+    const textoCompleto = `${pedidoId} ${cliente} ${itensTexto} ${pagamento} ${status} ${vendedor} ${data} ${observacao}`.toLowerCase();
     return textoCompleto.includes(busca);
   });
 }
@@ -322,6 +323,7 @@ function renderizarLinhasHistorico(vendasFiltradas, isAdmin, temFiltroAtivo) {
     const itens = Array.isArray(v.itens) ? v.itens : [];
     const resumoItens = itens.map(i => escaparHtml(i.nome)).join(', ');
     const totalUnidades = itens.reduce((acc, i) => acc + Number(i.qtd || 0), 0);
+    const observacaoTexto = String(v.observacao || '').trim();
 
     const isCancelado = v.status === 'Cancelado';
     const vencida = verificarVendaVencida(v);
@@ -333,6 +335,15 @@ function renderizarLinhasHistorico(vendasFiltradas, isAdmin, temFiltroAtivo) {
     let statusBadgeClass = 'status-entrega';
     if (v.status === 'Concluída') statusBadgeClass = 'status-concluida';
     if (v.status === 'Aguardando pagamento' || v.status === 'Em separação') statusBadgeClass = 'status-aguardando';
+
+    const badgeObsHtml = observacaoTexto
+      ? `<div
+           title="${escaparHtml(observacaoTexto)}"
+           style="margin-top: 0.25rem; font-size: 0.74rem; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 5px; padding: 0.15rem 0.45rem; display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+         >
+           📝 ${escaparHtml(observacaoTexto)}
+         </div>`
+      : '';
 
     const vencInfo = v.dataVencimento && v.status !== 'Concluída' && !isCancelado
       ? `<div style="font-size: 0.75rem; color: ${vencida ? '#dc2626' : '#b45309'}; font-weight: 600;">
@@ -407,7 +418,10 @@ function renderizarLinhasHistorico(vendasFiltradas, isAdmin, temFiltroAtivo) {
           <br><span style="font-size: 0.78rem; color: #64748b;">${v.data}</span>
         </td>
         <td>${v.cliente || 'Consumidor Final'}</td>
-        <td style="max-width: 240px; ${isCancelado ? 'text-decoration: line-through; color: #64748b;' : ''}">${resumoItens}</td>
+        <td style="max-width: 240px;">
+          <div style="${isCancelado ? 'text-decoration: line-through; color: #64748b;' : ''}">${resumoItens}</div>
+          ${badgeObsHtml}
+        </td>
         <td style="white-space: nowrap;">
           <strong>${totalUnidades} un.</strong>
         </td>
@@ -637,7 +651,7 @@ export const VendasModule = {
           </div>
 
           <form id="finish-sale-form">
-            <div class="form-grid" style="margin-bottom: 1rem;">
+            <div class="form-grid" style="margin-bottom: 0.85rem;">
               <div class="form-group" style="margin-bottom: 0;">
                 <label for="s-cliente">Cliente</label>
                 <select id="s-cliente">
@@ -679,12 +693,23 @@ export const VendasModule = {
               <div class="form-group" style="margin-bottom: 0;">
                 <label for="s-status">Status Inicial do Pedido</label>
                 <select id="s-status">
-                <option value="Em separação" selected>📦 Em separação</option>
-                <option value="Em entrega">🚚 Em entrega</option>
-                <option value="Aguardando pagamento">⏳ Aguardando pagamento</option>
-                <option value="Concluída">✅ Concluída</option>
+                  <option value="Em separação" selected>📦 Em separação</option>
+                  <option value="Em entrega">🚚 Em entrega</option>
+                  <option value="Aguardando pagamento">⏳ Aguardando pagamento</option>
+                  <option value="Concluída">✅ Concluída</option>
                 </select>
               </div>
+            </div>
+
+            <!-- Campo de Observações / Informações do Pedido -->
+            <div class="form-group" style="margin-bottom: 0.95rem;">
+              <label for="s-observacao">Observações / Informações do Pedido</label>
+              <textarea
+                id="s-observacao"
+                rows="2"
+                placeholder="Ex.: Cliente pagou antecipado via PIX, entregar após as 18h, troco para R$ 100..."
+                style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.88rem; box-sizing: border-box; font-family: inherit; resize: vertical;"
+              ></textarea>
             </div>
 
             <div id="client-payable-banner">${bannerClienteHtml}</div>
@@ -734,7 +759,7 @@ export const VendasModule = {
               type="search"
               id="sales-history-search"
               value="${escaparHtml(filtroHistoricoVendas)}"
-              placeholder="Pesquisar pedido, cliente, produto, status..."
+              placeholder="Pesquisar pedido, cliente, produto, obs..."
               style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.88rem;"
             >
             <button
@@ -753,7 +778,7 @@ export const VendasModule = {
               <tr>
                 <th>Pedido / Data</th>
                 <th>Cliente</th>
-                <th>Itens</th>
+                <th>Itens / Obs.</th>
                 <th>Qtd</th>
                 <th>Pagamento</th>
                 <th>Total</th>
@@ -1280,6 +1305,7 @@ export const VendasModule = {
         const cliente = document.getElementById('s-cliente').value;
         const pagamento = document.getElementById('s-pagamento').value;
         const status = document.getElementById('s-status').value;
+        const observacao = (document.getElementById('s-observacao')?.value || '').trim();
         const isPrazo = isPagamentoAPrazo(pagamento);
         const dataVencimento = isPrazo
           ? document.getElementById('s-vencimento').value
@@ -1321,7 +1347,7 @@ export const VendasModule = {
           {
             icone: '📝',
             titulo: 'Solicitação do Pedido Registrada',
-            descricao: `Pedido aberto para ${cliente} • Pagamento: ${pagamento}${isPrazo && dataVencimento ? ` (Venc.: ${formatarDataBR(dataVencimento)})` : ''}.`,
+            descricao: `Pedido aberto para ${cliente} • Pagamento: ${pagamento}${isPrazo && dataVencimento ? ` (Venc.: ${formatarDataBR(dataVencimento)})` : ''}${observacao ? ` • Obs.: ${observacao}` : ''}.`,
             dataHora: dataFormatada,
             usuario: currentUser.nome,
             cor: '#2563eb'
@@ -1379,6 +1405,7 @@ export const VendasModule = {
           cliente,
           pagamento,
           dataVencimento,
+          observacao,
           status,
           quitado,
           estoqueDevolvido: false,
@@ -1534,7 +1561,7 @@ export const VendasModule = {
           </div>`;
 
       modalHistContent.innerHTML = `
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem 0.9rem; margin-bottom: 1rem; font-size: 0.85rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem 0.9rem; margin-bottom: 0.85rem; font-size: 0.85rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.6rem;">
           <div>
             <span style="color: #64748b; font-size: 0.75rem; display: block;">Cliente</span>
             <strong>${escaparHtml(venda.cliente || 'Consumidor Final')}</strong>
@@ -1545,6 +1572,29 @@ export const VendasModule = {
             ${venda.dataVencimento ? `<div style="font-size: 0.76rem; color: ${vencida ? '#dc2626' : '#b45309'};">Venc.: ${formatarDataBR(venda.dataVencimento)}</div>` : ''}
           </div>
           ${blocoVendedorHtml}
+        </div>
+
+        <!-- Bloco editável de Observações / Informações do Pedido -->
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 0.75rem 0.9rem; margin-bottom: 1rem;">
+          <label for="edit-order-note-input" style="display: block; font-size: 0.78rem; font-weight: 700; color: #1e40af; margin-bottom: 0.35rem;">
+            📝 Observações / Informações do Pedido
+          </label>
+          <textarea
+            id="edit-order-note-input"
+            rows="2"
+            placeholder="Adicione informações sobre pagamento antecipado, entrega ou detalhes do pedido..."
+            style="width: 100%; padding: 0.5rem 0.65rem; border: 1px solid #93c5fd; border-radius: 7px; font-size: 0.84rem; box-sizing: border-box; font-family: inherit; background: #ffffff; color: #0f172a; resize: vertical;"
+          >${escaparHtml(venda.observacao || '')}</textarea>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.45rem;">
+            <span id="edit-order-note-feedback" style="font-size: 0.75rem; font-weight: 600; color: #059669;"></span>
+            <button
+              type="button"
+              id="btn-save-order-note"
+              style="padding: 0.36rem 0.75rem; font-size: 0.78rem; font-weight: 700; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #ffffff; cursor: pointer; white-space: nowrap;"
+            >
+              Salvar Observação
+            </button>
+          </div>
         </div>
 
         <h4 style="margin: 0 0 0.65rem 0; font-size: 0.92rem; color: #1e293b;">Linha do Tempo da Compra</h4>
@@ -1592,6 +1642,54 @@ export const VendasModule = {
           </div>
         </div>
       `;
+
+      const inpEditObs = document.getElementById('edit-order-note-input');
+      const btnSalvarObs = document.getElementById('btn-save-order-note');
+      const feedbackObs = document.getElementById('edit-order-note-feedback');
+
+      if (btnSalvarObs && inpEditObs) {
+        btnSalvarObs.addEventListener('click', () => {
+          const novaObs = inpEditObs.value.trim();
+          const obsAnterior = String(venda.observacao || '').trim();
+
+          if (novaObs === obsAnterior) {
+            if (feedbackObs) {
+              feedbackObs.textContent = 'Nenhuma alteração na observação.';
+              feedbackObs.style.color = '#64748b';
+            }
+            return;
+          }
+
+          const dataAgora = obterDataHoraAtualBR();
+          const historicoAtual = Array.isArray(venda.historicoStatus) && venda.historicoStatus.length > 0
+            ? [...venda.historicoStatus]
+            : construirLinhaDoTempoVenda(venda);
+
+          historicoAtual.push({
+            icone: '📝',
+            titulo: novaObs ? 'Observação do Pedido Atualizada' : 'Observação do Pedido Removida',
+            descricao: novaObs ? `Nota registrada: "${novaObs}"` : 'Observação anterior foi apagada.',
+            dataHora: dataAgora,
+            usuario: currentUser.nome,
+            cor: '#2563eb'
+          });
+
+          Store.updateItem('vendas', venda.id, {
+            observacao: novaObs,
+            dataAtualizacao: dataAgora,
+            historicoStatus: historicoAtual
+          });
+
+          if (refreshCallback) refreshCallback();
+          abrirModalHistoricoPedido(venda.id);
+
+          const feedbackAtualizado = document.getElementById('edit-order-note-feedback');
+          if (feedbackAtualizado) {
+            feedbackAtualizado.textContent = '✓ Observação salva com sucesso!';
+            feedbackAtualizado.style.color = '#059669';
+          }
+        });
+      }
 
       if (isAdmin) {
         const selNovoVendedor = document.getElementById('edit-order-seller-select');
