@@ -11,6 +11,16 @@ const INFO_SISTEMA = {
   horarioAtendimento: 'Segunda a Sexta, das 08h às 18h'
 };
 
+const COLECOES_BACKUP = [
+  'usuarios',
+  'produtos',
+  'vendas',
+  'clientes',
+  'movimentacoes_estoque',
+  'pendencias_clientes',
+  'chamados_suporte'
+];
+
 function escaparHtml(texto) {
   return String(texto || '')
     .replace(/&/g, '&amp;')
@@ -24,11 +34,26 @@ function obterDataHoraAtualBR() {
   return `${agora.toLocaleDateString('pt-BR')} ${agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
+function gerarNomeArquivoBackup() {
+  const agora = new Date();
+  const ano = agora.getFullYear();
+  const mes = String(agora.getMonth() + 1).padStart(2, '0');
+  const dia = String(agora.getDate()).padStart(2, '0');
+  const hora = String(agora.getHours()).padStart(2, '0');
+  const min = String(agora.getMinutes()).padStart(2, '0');
+  return `backup-vendas-estoque-${ano}${mes}${dia}-${hora}${min}.json`;
+}
+
 export const SuporteModule = {
   render() {
     const currentUser = Store.getCurrentUser();
     const isAdmin = currentUser?.perfil === 'admin';
     const chamados = Store.getCollection('chamados_suporte') || [];
+
+    const totalProdutos = (Store.getCollection('produtos') || []).length;
+    const totalClientes = (Store.getCollection('clientes') || []).length;
+    const totalVendas = (Store.getCollection('vendas') || []).length;
+    const totalUsuarios = (Store.getCollection('usuarios') || []).length;
 
     const chamadosExibidos = isAdmin
       ? chamados
@@ -98,6 +123,30 @@ export const SuporteModule = {
           <strong class="metric-value" style="font-size: 1.25rem;">${escaparHtml(currentUser?.nome || '-')}</strong>
           <span class="metric-sub">Perfil: ${isAdmin ? 'Administrador' : 'Vendedor'}</span>
         </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 1.25rem; border-top: 4px solid #0ea5e9;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+          <div style="flex: 1; min-width: 260px;">
+            <h3 style="margin: 0 0 0.35rem 0;">💾 Backup / Restauração de Dados</h3>
+            <p style="font-size: 0.86rem; color: #64748b; margin: 0;">
+              Exporte todos os registros cadastrados (<strong>${totalProdutos}</strong> produtos, <strong>${totalClientes}</strong> clientes, <strong>${totalVendas}</strong> vendas, <strong>${totalUsuarios}</strong> usuários e históricos) para um arquivo <code>.json</code> ou importe um backup anterior para restaurar no sistema e no banco de dados.
+            </p>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;">
+            <button type="button" id="btn-exportar-dados" class="btn-primary" style="background: #0284c7;">
+              ⬇️ Exportar Todos os Dados (.JSON)
+            </button>
+
+            <button type="button" id="btn-importar-dados" class="btn-secondary" style="border: 1px solid #cbd5e1;">
+              ⬆️ Importar Dados (.JSON)
+            </button>
+            <input type="file" id="input-importar-dados" accept=".json,application/json" style="display: none;" />
+          </div>
+        </div>
+
+        <div id="backup-feedback-msg" class="hidden" style="margin-top: 0.85rem; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.86rem;"></div>
       </div>
 
       <div class="dashboard-split" style="margin-bottom: 1.25rem;">
@@ -209,6 +258,7 @@ export const SuporteModule = {
       <div class="card" style="margin-bottom: 0;">
         <h3 style="margin-bottom: 0.75rem;">🚀 Notas da Versão (${escaparHtml(INFO_SISTEMA.versao)})</h3>
         <ul style="margin: 0; padding-left: 1.25rem; color: #334155; font-size: 0.88rem; line-height: 1.65;">
+          <li><strong>Backup Completo:</strong> Exportação e importação em arquivo JSON sincronizado diretamente com o banco SQLite / Cloudflare D1.</li>
           <li><strong>Dashboard:</strong> Visualização resumida dos 3 últimos pedidos por status, modal com os 10 mais recentes e atalho direto para o Histórico de Vendas.</li>
           <li><strong>Fluxo de Pedidos:</strong> Novos pedidos iniciam automaticamente em <em>Em separação</em> com transições guiadas (Separação → Entrega → Aguardando Pagamento → Finalizado).</li>
           <li><strong>Histórico de Vendas:</strong> Linha do tempo cronológica ao clicar no número do pedido (<code>#XXXX</code>) e confirmação antes de estornar vendas.</li>
@@ -222,7 +272,131 @@ export const SuporteModule = {
     const isAdmin = currentUser?.perfil === 'admin';
     const form = document.getElementById('support-ticket-form');
     const feedback = document.getElementById('support-feedback-msg');
+    const backupFeedback = document.getElementById('backup-feedback-msg');
 
+    const exibirFeedbackBackup = (mensagem, sucesso = true) => {
+      if (!backupFeedback) return;
+      backupFeedback.textContent = mensagem;
+      backupFeedback.style.background = sucesso ? '#dcfce7' : '#fee2e2';
+      backupFeedback.style.color = sucesso ? '#166534' : '#991b1b';
+      backupFeedback.style.border = sucesso ? '1px solid #86efac' : '1px solid #fca5a5';
+      backupFeedback.classList.remove('hidden');
+    };
+
+    // --- Exportar Todos os Dados ---
+    const btnExportar = document.getElementById('btn-exportar-dados');
+    if (btnExportar) {
+      btnExportar.addEventListener('click', () => {
+        try {
+          const dadosCompletos = {};
+          let totalRegistros = 0;
+
+          for (const col of COLECOES_BACKUP) {
+            const itens = Store.getCollection(col) || [];
+            dadosCompletos[col] = itens;
+            totalRegistros += itens.length;
+          }
+
+          const payloadBackup = {
+            sistema: INFO_SISTEMA.nomeAplicacao,
+            versao: INFO_SISTEMA.versao,
+            exportadoEm: new Date().toISOString(),
+            exportadoPor: currentUser?.nome || 'Sistema',
+            dados: dadosCompletos
+          };
+
+          const jsonString = JSON.stringify(payloadBackup, null, 2);
+          const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = gerarNomeArquivoBackup();
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+
+          exibirFeedbackBackup(`✅ Backup exportado com sucesso (${totalRegistros} registros incluídos)!`, true);
+        } catch (err) {
+          exibirFeedbackBackup(`❌ Erro ao exportar backup: ${err.message}`, false);
+        }
+      });
+    }
+
+    // --- Importar Todos os Dados ---
+    const btnImportar = document.getElementById('btn-importar-dados');
+    const inputImportar = document.getElementById('input-importar-dados');
+
+    if (btnImportar && inputImportar) {
+      btnImportar.addEventListener('click', () => {
+        inputImportar.value = '';
+        inputImportar.click();
+      });
+
+      inputImportar.addEventListener('change', (e) => {
+        const arquivo = e.target.files?.[0];
+        if (!arquivo) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const conteudo = JSON.parse(String(event.target?.result || '{}'));
+            const origemDados = conteudo.dados && typeof conteudo.dados === 'object' ? conteudo.dados : conteudo;
+
+            const colecoesEncontradas = COLECOES_BACKUP.filter(col => Array.isArray(origemDados[col]));
+            if (colecoesEncontradas.length === 0) {
+              exibirFeedbackBackup('❌ Arquivo inválido: nenhuma tabela de dados compatível foi encontrada no JSON.', false);
+              return;
+            }
+
+            const resumoContagem = colecoesEncontradas
+              .map(col => `${col}: ${origemDados[col].length}`)
+              .join(', ');
+
+            const confirmar = window.confirm(
+              `Atenção: A importação substituirá os dados atuais pelas informações do backup (${resumoContagem}).
+
+Deseja confirmar a restauração dos dados?`
+            );
+
+            if (!confirmar) {
+              exibirFeedbackBackup('ℹ️ Importação cancelada pelo usuário.', true);
+              return;
+            }
+
+            const novoEstado = Store.getData();
+            for (const col of COLECOES_BACKUP) {
+              if (Array.isArray(origemDados[col])) {
+                novoEstado[col] = origemDados[col];
+              }
+            }
+
+            // Garante que exista ao menos 1 usuário admin para não bloquear o acesso
+            if (!Array.isArray(novoEstado.usuarios) || novoEstado.usuarios.length === 0) {
+              novoEstado.usuarios = [
+                { id: '1', nome: 'Administrador', usuario: 'admin', senha: '123', perfil: 'admin' }
+              ];
+            }
+
+            Store.saveData(novoEstado);
+
+            alert('Dados importados e sincronizados com sucesso!');
+            if (refreshCallback) refreshCallback();
+          } catch (err) {
+            exibirFeedbackBackup(`❌ Falha ao ler o arquivo JSON: ${err.message}`, false);
+          }
+        };
+
+        reader.onerror = () => {
+          exibirFeedbackBackup('❌ Não foi possível ler o arquivo selecionado.', false);
+        };
+
+        reader.readAsText(arquivo, 'utf-8');
+      });
+    }
+
+    // --- Abertura de Chamado Interno ---
     if (form) {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
