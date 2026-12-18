@@ -69,12 +69,29 @@ export const LoginModule = {
 
         <div id="login-error" class="error-msg hidden">Usuário ou senha inválidos.</div>
 
-        <form id="login-form">
+        <!-- ETAPA 1: Seleção de Empresa -->
+        <div id="step-select-company">
           <div class="form-group">
-            <label for="login-empresa">Empresa</label>
+            <label for="login-empresa">Selecione a empresa</label>
             <select id="login-empresa">
               <option value="">Carregando empresas...</option>
             </select>
+          </div>
+          <button type="button" id="btn-confirm-company" class="btn-primary" style="width: 100%;" disabled>
+            Continuar
+          </button>
+        </div>
+
+        <!-- ETAPA 2: Usuário e Senha (exibida apenas após selecionar a empresa) -->
+        <form id="login-form" class="hidden">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; padding: 0.65rem 0.85rem; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px;">
+            <div>
+              <div style="font-size: 0.72rem; color: #64748b; text-transform: uppercase; font-weight: 700;">Empresa selecionada</div>
+              <div id="selected-company-name" style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">-</div>
+            </div>
+            <button type="button" id="btn-change-company" style="background: transparent; border: 1px solid #cbd5e1; color: #334155; font-size: 0.78rem; font-weight: 600; padding: 0.35rem 0.65rem; border-radius: 6px; cursor: pointer;">
+              Trocar
+            </button>
           </div>
 
           <div class="form-group">
@@ -217,19 +234,61 @@ export const LoginModule = {
     const btnLoginSubmit = document.getElementById('btn-login-submit');
     const selectEmpresa = document.getElementById('login-empresa');
 
+    const stepSelectCompany = document.getElementById('step-select-company');
+    const btnConfirmCompany = document.getElementById('btn-confirm-company');
+    const btnChangeCompany = document.getElementById('btn-change-company');
+    const selectedCompanyName = document.getElementById('selected-company-name');
+    const inputLoginUser = document.getElementById('login-user');
+    const inputLoginPass = document.getElementById('login-pass');
+
+    function atualizarBotaoContinuar() {
+      if (!btnConfirmCompany || !selectEmpresa) return;
+      btnConfirmCompany.disabled = !selectEmpresa.value;
+    }
+
+    if (selectEmpresa) {
+      selectEmpresa.addEventListener('change', atualizarBotaoContinuar);
+    }
+
+    if (btnConfirmCompany) {
+      btnConfirmCompany.addEventListener('click', () => {
+        if (!selectEmpresa?.value) return;
+        const nome = selectEmpresa.options[selectEmpresa.selectedIndex]?.textContent || selectEmpresa.value;
+        if (selectedCompanyName) selectedCompanyName.textContent = nome;
+        if (stepSelectCompany) stepSelectCompany.classList.add('hidden');
+        if (form) form.classList.remove('hidden');
+        if (errorDiv) errorDiv.classList.add('hidden');
+        if (inputLoginUser) inputLoginUser.focus();
+      });
+    }
+
+    if (btnChangeCompany) {
+      btnChangeCompany.addEventListener('click', () => {
+        if (form) form.classList.add('hidden');
+        if (stepSelectCompany) stepSelectCompany.classList.remove('hidden');
+        if (errorDiv) errorDiv.classList.add('hidden');
+        if (inputLoginPass) inputLoginPass.value = '';
+      });
+    }
+
     async function carregarEmpresasLogin() {
       if (!selectEmpresa) return;
       try {
         const empresas = await Store.listarEmpresas();
         if (empresas.length === 0) {
           selectEmpresa.innerHTML = `<option value="">Nenhuma empresa cadastrada</option>`;
+          atualizarBotaoContinuar();
           return;
         }
-        selectEmpresa.innerHTML = empresas
-          .map(emp => `<option value="${escaparHtml(emp.id)}">${escaparHtml(emp.nome)}</option>`)
-          .join('');
+        selectEmpresa.innerHTML =
+          `<option value="">-- Escolha uma empresa --</option>` +
+          empresas
+            .map(emp => `<option value="${escaparHtml(emp.id)}">${escaparHtml(emp.nome)}</option>`)
+            .join('');
+        atualizarBotaoContinuar();
       } catch {
-        selectEmpresa.innerHTML = `<option value="">Todas as empresas (modo offline)</option>`;
+        selectEmpresa.innerHTML = `<option value="">Erro ao carregar empresas</option>`;
+        atualizarBotaoContinuar();
       }
     }
 
