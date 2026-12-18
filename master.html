@@ -184,20 +184,19 @@
         }
 
         tbody.innerHTML = lista.map(emp => {
-          const isDefault = emp.id === 'empresa_default';
           const adminInfo = emp.admin_usuario
             ? `${esc(emp.admin_nome || emp.admin_usuario)} <span class="badge">${esc(emp.admin_usuario)}</span>`
             : '<span style="color:var(--muted);">Sem admin</span>';
           return `
             <tr>
-              <td><strong>${esc(emp.nome)}</strong> ${isDefault ? '<span class="badge">Padrão</span>' : ''}</td>
+              <td><strong>${esc(emp.nome)}</strong></td>
               <td style="color:var(--muted);font-size:0.8rem;">${esc(emp.id)}</td>
               <td>${adminInfo}</td>
               <td style="color:var(--muted);font-size:0.82rem;">${esc(emp.criado_em || '-')}</td>
               <td>
                 <div class="actions">
                   <button class="btn-primary btn-sm" onclick='abrirReset(${JSON.stringify(emp.id)}, ${JSON.stringify(emp.nome)})'>Resetar senha</button>
-                  ${isDefault ? '' : `<button class="btn-danger btn-sm" onclick='excluirEmpresa(${JSON.stringify(emp.id)}, ${JSON.stringify(emp.nome)})'>Excluir</button>`}
+                  <button class="btn-danger btn-sm" onclick='excluirEmpresa(${JSON.stringify(emp.id)}, ${JSON.stringify(emp.nome)})'>Excluir</button>
                 </div>
               </td>
             </tr>

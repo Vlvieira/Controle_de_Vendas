@@ -226,10 +226,6 @@ export default {
         // 2. Excluir empresa e todos os registros vinculados
         if (parts[1] === 'empresas' && parts[2] && !parts[3] && method === 'DELETE') {
           const empresaId = decodeURIComponent(parts[2]);
-          if (empresaId === 'empresa_default') {
-            return jsonResponse({ ok: false, error: 'A empresa padrão não pode ser excluída pelo painel Master.' }, 400);
-          }
-
           await db.batch([
             db.prepare('DELETE FROM chamados_suporte WHERE empresa_id = ?').bind(empresaId),
             db.prepare('DELETE FROM pendencias_clientes WHERE empresa_id = ?').bind(empresaId),
