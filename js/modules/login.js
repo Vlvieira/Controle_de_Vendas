@@ -28,7 +28,6 @@ function atualizarSenhaUsuarioNoStore(usuarioAlvo, novaSenha) {
     } catch (err) {}
   }
 
-  // Garante compatibilidade caso a coleção de usuários tenha outro nome ou esteja direto no localStorage
   if (typeof Store.getCollection === 'function' && typeof Store.saveCollection === 'function') {
     ['usuarios', 'users'].forEach((chave) => {
       try {
@@ -81,12 +80,72 @@ export const LoginModule = {
             <input type="password" id="login-pass" placeholder="••••••" required autocomplete="current-password">
           </div>
 
-          <button type="submit" class="btn-primary">Entrar no Sistema</button>
+          <button type="submit" id="btn-login-submit" class="btn-primary">Entrar no Sistema</button>
         </form>
 
-        <p style="text-align: center; font-size: 0.78rem; color: #94a3b8; margin-top: 1.25rem;">
+        <div style="text-align: center; margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;">
+          <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 0.55rem;">
+            É uma nova empresa?
+          </p>
+          <button
+            type="button"
+            id="btn-open-register-company"
+            class="btn-secondary"
+            style="width: 100%; font-weight: 600;"
+          >
+            + Criar conta para minha empresa
+          </button>
+        </div>
+
+        <p style="text-align: center; font-size: 0.78rem; color: #94a3b8; margin-top: 1rem;">
           Acesso padrão: <strong>admin</strong> / Senha: <strong>123</strong>
         </p>
+      </div>
+
+      <!-- Pop-up de Cadastro de Nova Empresa -->
+      <div id="register-company-modal" class="modal-overlay hidden">
+        <div class="modal-box" style="max-width: 460px; width: 95%; border-top: 5px solid #16a34a;">
+          <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.75rem;">
+            <span style="font-size: 1.6rem;">🏢</span>
+            <div>
+              <h3 style="margin: 0; color: #166534;">Cadastrar Nova Empresa</h3>
+              <p style="font-size: 0.82rem; color: #64748b; margin: 0.15rem 0 0 0;">
+                Seus dados ficarão 100% isolados de outras empresas
+              </p>
+            </div>
+          </div>
+
+          <div id="register-company-error" class="error-msg hidden" style="margin-bottom: 0.85rem;"></div>
+
+          <form id="register-company-form">
+            <div class="form-group">
+              <label for="reg-empresa-nome">Nome da Empresa *</label>
+              <input type="text" id="reg-empresa-nome" placeholder="Ex: Loja Exemplo Ltda" required>
+            </div>
+
+            <div class="form-group">
+              <label for="reg-admin-nome">Seu Nome (Administrador) *</label>
+              <input type="text" id="reg-admin-nome" placeholder="Ex: Maria Souza" required>
+            </div>
+
+            <div class="form-group">
+              <label for="reg-admin-user">Login de Acesso *</label>
+              <input type="text" id="reg-admin-user" placeholder="Ex: maria.loja" required autocomplete="username">
+            </div>
+
+            <div class="form-group">
+              <label for="reg-admin-pass">Senha *</label>
+              <input type="password" id="reg-admin-pass" placeholder="Mínimo 4 caracteres" minlength="4" required autocomplete="new-password">
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 1rem;">
+              <button type="button" id="btn-cancel-register-company" class="btn-secondary">Cancelar</button>
+              <button type="submit" id="btn-submit-register-company" class="btn-primary" style="margin-top: 0; width: auto;">
+                Criar Empresa e Entrar
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
 
       <!-- Pop-up Obrigatório de Alteração de Senha no Primeiro Acesso -->
@@ -148,121 +207,158 @@ export const LoginModule = {
   init(onSuccess) {
     const form = document.getElementById('login-form');
     const errorBox = document.getElementById('login-error');
+    const btnLoginSubmit = document.getElementById('btn-login-submit');
 
+    // Elementos do modal de cadastro de empresa
+    const btnOpenRegister = document.getElementById('btn-open-register-company');
+    const modalRegister = document.getElementById('register-company-modal');
+    const formRegister = document.getElementById('register-company-form');
+    const errorRegister = document.getElementById('register-company-error');
+    const btnCancelRegister = document.getElementById('btn-cancel-register-company');
+    const btnSubmitRegister = document.getElementById('btn-submit-register-company');
+
+    // Elementos do modal de primeiro acesso
     const modalPrimeiroAcesso = document.getElementById('first-access-password-modal');
     const modalSubtitulo = document.getElementById('first-access-user-subtitle');
     const formNovaSenha = document.getElementById('first-access-password-form');
     const erroNovaSenha = document.getElementById('first-access-error');
     const inpNovaSenha = document.getElementById('new-user-pass');
     const inpConfirmarSenha = document.getElementById('confirm-user-pass');
-    const btnCancelarModal = document.getElementById('btn-cancel-first-access');
+    const btnCancelarPrimeiroAcesso = document.getElementById('btn-cancel-first-access');
 
-    let usuarioPendenteTroca = null;
-    let loginDigitadoPendente = '';
+    let usuarioPendente = null;
 
-    const exibirErroModal = (mensagem) => {
-      if (!erroNovaSenha) return;
-      erroNovaSenha.textContent = mensagem;
-      erroNovaSenha.classList.remove('hidden');
-    };
+    // --- Login Multi-Empresa ---
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorBox.classList.add('hidden');
 
-    const fecharModalPrimeiroAcesso = () => {
-      usuarioPendenteTroca = null;
-      loginDigitadoPendente = '';
-      if (formNovaSenha) formNovaSenha.reset();
-      if (erroNovaSenha) erroNovaSenha.classList.add('hidden');
-      if (modalPrimeiroAcesso) modalPrimeiroAcesso.classList.add('hidden');
+      const usuario = document.getElementById('login-user').value.trim();
+      const senha = document.getElementById('login-pass').value;
 
-      if (typeof Store.logout === 'function') {
-        try {
-          Store.logout();
-        } catch (err) {}
-      }
-    };
+      btnLoginSubmit.disabled = true;
+      btnLoginSubmit.textContent = 'Entrando...';
 
-    if (btnCancelarModal) {
-      btnCancelarModal.addEventListener('click', fecharModalPrimeiroAcesso);
-    }
-
-    if (form) {
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const user = document.getElementById('login-user').value.trim();
-        const pass = document.getElementById('login-pass').value;
-
-        const loggedUser = Store.login(user, pass);
-
-        if (loggedUser) {
-          errorBox.classList.add('hidden');
-
-          // Se acessou com a senha padrão "1234", exige a troca antes de liberar o painel
-          if (pass === '1234' && modalPrimeiroAcesso) {
-            usuarioPendenteTroca = loggedUser;
-            loginDigitadoPendente = user;
-
-            if (modalSubtitulo) {
-              const nomeExibicao = loggedUser.nome || loggedUser.usuario || user;
-              modalSubtitulo.innerHTML = `Olá, <strong>${escaparHtml(nomeExibicao)}</strong> — defina sua nova senha`;
-            }
-
-            if (erroNovaSenha) erroNovaSenha.classList.add('hidden');
-            if (formNovaSenha) formNovaSenha.reset();
-            modalPrimeiroAcesso.classList.remove('hidden');
-
-            if (inpNovaSenha) {
-              setTimeout(() => inpNovaSenha.focus(), 50);
-            }
-            return;
-          }
-
-          onSuccess(loggedUser);
+      let user = null;
+      try {
+        if (typeof Store.loginAsync === 'function') {
+          user = await Store.loginAsync(usuario, senha);
         } else {
+          user = Store.login(usuario, senha);
+        }
+      } catch (err) {
+        // Fallback para login local apenas se não conseguir falar com o servidor
+        const erroRede = err?.message?.includes('Failed to fetch') || err?.name === 'TypeError';
+        if (erroRede) {
+          user = Store.login(usuario, senha);
+        } else {
+          errorBox.textContent = err?.message || 'Usuário ou senha inválidos.';
           errorBox.classList.remove('hidden');
-        }
-      });
-    }
-
-    if (formNovaSenha) {
-      formNovaSenha.addEventListener('submit', (e) => {
-        e.preventDefault();
-        if (!usuarioPendenteTroca) return;
-
-        const novaSenha = inpNovaSenha ? inpNovaSenha.value.trim() : '';
-        const confirmarSenha = inpConfirmarSenha ? inpConfirmarSenha.value.trim() : '';
-
-        if (novaSenha.length < 4) {
-          exibirErroModal('A nova senha deve ter pelo menos 4 caracteres.');
+          btnLoginSubmit.disabled = false;
+          btnLoginSubmit.textContent = 'Entrar no Sistema';
           return;
         }
+      }
 
-        if (novaSenha === '1234') {
-          exibirErroModal('A nova senha não pode ser "1234". Escolha uma senha diferente.');
-          return;
+      btnLoginSubmit.disabled = false;
+      btnLoginSubmit.textContent = 'Entrar no Sistema';
+
+      if (!user) {
+        errorBox.textContent = 'Usuário ou senha inválidos.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      // Verifica se é primeiro acesso com senha temporária '1234'
+      const precisaTrocarSenha = senha === '1234' && !user.primeiroAcessoConcluido;
+      if (precisaTrocarSenha) {
+        usuarioPendente = user;
+        if (modalSubtitulo) {
+          modalSubtitulo.innerHTML = `Olá, <strong>${escaparHtml(user.nome || user.usuario)}</strong>. Defina uma nova senha antes de continuar.`;
         }
+        erroNovaSenha.classList.add('hidden');
+        formNovaSenha.reset();
+        modalPrimeiroAcesso.classList.remove('hidden');
+        inpNovaSenha.focus();
+        return;
+      }
 
-        if (novaSenha !== confirmarSenha) {
-          exibirErroModal('A confirmação da senha não confere. Digite ambas iguais.');
-          return;
-        }
+      onSuccess(user);
+    });
 
-        const usuarioAtualizado = atualizarSenhaUsuarioNoStore(usuarioPendenteTroca, novaSenha);
+    // --- Cadastro de Nova Empresa ---
+    btnOpenRegister?.addEventListener('click', () => {
+      errorRegister.classList.add('hidden');
+      formRegister.reset();
+      modalRegister.classList.remove('hidden');
+      document.getElementById('reg-empresa-nome')?.focus();
+    });
 
-        // Reautentica no Store com a nova senha para manter a sessão sincronizada
-        let sessaoFinal = usuarioAtualizado;
-        if (typeof Store.login === 'function') {
-          const relogin = Store.login(loginDigitadoPendente, novaSenha);
-          if (relogin) {
-            sessaoFinal = relogin;
-          }
-        }
+    btnCancelRegister?.addEventListener('click', () => {
+      modalRegister.classList.add('hidden');
+    });
 
-        const callbackFinal = onSuccess;
-        usuarioPendenteTroca = null;
-        loginDigitadoPendente = '';
-        if (modalPrimeiroAcesso) modalPrimeiroAcesso.classList.add('hidden');
+    formRegister?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorRegister.classList.add('hidden');
 
-        callbackFinal(sessaoFinal);
-      });
-    }
+      const nomeEmpresa = document.getElementById('reg-empresa-nome').value.trim();
+      const nomeAdmin = document.getElementById('reg-admin-nome').value.trim();
+      const usuario = document.getElementById('reg-admin-user').value.trim();
+      const senha = document.getElementById('reg-admin-pass').value;
+
+      btnSubmitRegister.disabled = true;
+      btnSubmitRegister.textContent = 'Criando...';
+
+      try {
+        const user = await Store.registerEmpresa({ nomeEmpresa, nomeAdmin, usuario, senha });
+        modalRegister.classList.add('hidden');
+        onSuccess(user);
+      } catch (err) {
+        errorRegister.textContent = err?.message || 'Erro ao cadastrar empresa.';
+        errorRegister.classList.remove('hidden');
+      } finally {
+        btnSubmitRegister.disabled = false;
+        btnSubmitRegister.textContent = 'Criar Empresa e Entrar';
+      }
+    });
+
+    // --- Primeiro Acesso (Troca de Senha) ---
+    btnCancelarPrimeiroAcesso?.addEventListener('click', () => {
+      modalPrimeiroAcesso.classList.add('hidden');
+      usuarioPendente = null;
+      Store.logout();
+    });
+
+    formNovaSenha?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      erroNovaSenha.classList.add('hidden');
+
+      const novaSenha = inpNovaSenha.value;
+      const confirmarSenha = inpConfirmarSenha.value;
+
+      if (novaSenha.length < 4) {
+        erroNovaSenha.textContent = 'A nova senha deve ter pelo menos 4 caracteres.';
+        erroNovaSenha.classList.remove('hidden');
+        return;
+      }
+
+      if (novaSenha === '1234') {
+        erroNovaSenha.textContent = 'Escolha uma senha diferente da temporária 1234.';
+        erroNovaSenha.classList.remove('hidden');
+        return;
+      }
+
+      if (novaSenha !== confirmarSenha) {
+        erroNovaSenha.textContent = 'As senhas digitadas não coincidem.';
+        erroNovaSenha.classList.remove('hidden');
+        return;
+      }
+
+      const usuarioAtualizado = atualizarSenhaUsuarioNoStore(usuarioPendente, novaSenha);
+      modalPrimeiroAcesso.classList.add('hidden');
+      usuarioPendente = null;
+      onSuccess(usuarioAtualizado);
+    });
   }
 };
