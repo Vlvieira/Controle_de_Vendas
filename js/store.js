@@ -233,11 +233,20 @@ export const Store = {
   },
 
   // --- Autenticação Multi-Empresa ---
-  async loginAsync(usuario, senha) {
+  async listarEmpresas() {
+    const resp = await fetch('/api/empresas');
+    const payload = await lerJsonSeguro(resp);
+    if (payload?.ok && Array.isArray(payload.empresas)) {
+      return payload.empresas;
+    }
+    return [];
+  },
+
+  async loginAsync(usuario, senha, empresa_id = '') {
     const resp = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usuario, senha })
+      body: JSON.stringify({ usuario, senha, empresa_id })
     });
     const payload = await lerJsonSeguro(resp);
     if (payload?.ok && payload.user) {

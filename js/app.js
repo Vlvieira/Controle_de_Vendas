@@ -69,7 +69,7 @@ function showLogin() {
 function startApp(user) {
   authView.classList.add('hidden');
   appLayout.classList.remove('hidden');
-
+  
   const cargoLabel = user.perfil === 'admin' ? 'Admin' : 'Vendedor';
   const empresaLabel = user.empresa_nome ? ` • ${user.empresa_nome}` : '';
   userDisplay.textContent = `${user.nome} (${cargoLabel})${empresaLabel}`;
@@ -82,7 +82,7 @@ function startApp(user) {
       ? 'font-size:0.75rem;font-weight:700;padding:0.25rem 0.6rem;border-radius:999px;background:#dcfce7;color:#166534;'
       : 'font-size:0.75rem;font-weight:700;padding:0.25rem 0.6rem;border-radius:999px;background:#fef3c7;color:#92400e;';
   }
-
+  
   applyPermissions(user);
   loadModule('dashboard');
 }

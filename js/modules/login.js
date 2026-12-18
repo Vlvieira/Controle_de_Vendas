@@ -71,6 +71,13 @@ export const LoginModule = {
 
         <form id="login-form">
           <div class="form-group">
+            <label for="login-empresa">Empresa</label>
+            <select id="login-empresa">
+              <option value="">Carregando empresas...</option>
+            </select>
+          </div>
+
+          <div class="form-group">
             <label for="login-user">Usuário</label>
             <input type="text" id="login-user" placeholder="Ex: admin" required autocomplete="username">
           </div>
@@ -208,6 +215,25 @@ export const LoginModule = {
     const form = document.getElementById('login-form');
     const errorBox = document.getElementById('login-error');
     const btnLoginSubmit = document.getElementById('btn-login-submit');
+    const selectEmpresa = document.getElementById('login-empresa');
+
+    async function carregarEmpresasLogin() {
+      if (!selectEmpresa) return;
+      try {
+        const empresas = await Store.listarEmpresas();
+        if (empresas.length === 0) {
+          selectEmpresa.innerHTML = `<option value="">Nenhuma empresa cadastrada</option>`;
+          return;
+        }
+        selectEmpresa.innerHTML = empresas
+          .map(emp => `<option value="${escaparHtml(emp.id)}">${escaparHtml(emp.nome)}</option>`)
+          .join('');
+      } catch {
+        selectEmpresa.innerHTML = `<option value="">Todas as empresas (modo offline)</option>`;
+      }
+    }
+
+    carregarEmpresasLogin();
 
     // Elementos do modal de cadastro de empresa
     const btnOpenRegister = document.getElementById('btn-open-register-company');
@@ -235,6 +261,7 @@ export const LoginModule = {
 
       const usuario = document.getElementById('login-user').value.trim();
       const senha = document.getElementById('login-pass').value;
+      const empresaId = selectEmpresa?.value || '';
 
       btnLoginSubmit.disabled = true;
       btnLoginSubmit.textContent = 'Entrando...';
@@ -242,7 +269,7 @@ export const LoginModule = {
       let user = null;
       try {
         if (typeof Store.loginAsync === 'function') {
-          user = await Store.loginAsync(usuario, senha);
+          user = await Store.loginAsync(usuario, senha, empresaId);
         } else {
           user = Store.login(usuario, senha);
         }

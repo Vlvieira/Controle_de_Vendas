@@ -202,6 +202,14 @@ export default {
     const parts = pathname.replace(/^\/api\//, '').split('/').filter(Boolean);
 
     try {
+      // 0. LISTAR EMPRESAS CADASTRADAS (público: apenas id e nome)
+      if (parts[0] === 'empresas' && !parts[1] && method === 'GET') {
+        const { results } = await db
+          .prepare('SELECT id, nome FROM empresas ORDER BY nome ASC')
+          .all();
+        return jsonResponse({ ok: true, empresas: results || [] });
+      }
+
       // 1. CADASTRO DE NOVA EMPRESA
       if (parts[0] === 'empresas' && parts[1] === 'register' && method === 'POST') {
         const body = await request.json();
@@ -261,19 +269,26 @@ export default {
         const body = await request.json();
         const usuario = (body.usuario || '').trim().toLowerCase();
         const senha = String(body.senha || '');
+        const empresaIdFiltro = (body.empresa_id || '').trim();
 
-        const row = await db
-          .prepare(
-            `SELECT u.id, u.empresa_id, u.nome, u.usuario, u.senha, u.perfil, u.ativo, e.nome as empresa_nome
+        const query = empresaIdFiltro
+          ? `SELECT u.id, u.empresa_id, u.nome, u.usuario, u.senha, u.perfil, u.ativo, e.nome as empresa_nome
              FROM usuarios u
              LEFT JOIN empresas e ON e.id = u.empresa_id
-             WHERE LOWER(u.usuario) = ?`
-          )
-          .bind(usuario)
-          .first();
+             WHERE LOWER(u.usuario) = ? AND u.empresa_id = ?`
+          : `SELECT u.id, u.empresa_id, u.nome, u.usuario, u.senha, u.perfil, u.ativo, e.nome as empresa_nome
+             FROM usuarios u
+             LEFT JOIN empresas e ON e.id = u.empresa_id
+             WHERE LOWER(u.usuario) = ?`;
+
+        const stmt = empresaIdFiltro
+          ? db.prepare(query).bind(usuario, empresaIdFiltro)
+          : db.prepare(query).bind(usuario);
+
+        const row = await stmt.first();
 
         if (!row || row.senha !== senha || row.ativo === 0) {
-          return jsonResponse({ ok: false, error: 'Usuário ou senha inválidos.' }, 401);
+          return jsonResponse({ ok: false, error: 'Usuário, senha ou empresa inválidos.' }, 401);
         }
 
         return jsonResponse({
