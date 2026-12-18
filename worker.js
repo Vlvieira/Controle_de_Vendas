@@ -202,6 +202,67 @@ export default {
     const parts = pathname.replace(/^\/api\//, '').split('/').filter(Boolean);
 
     try {
+      // --- ROTAS MASTER (SEM ACESSO A DADOS DE NEGÓCIO) ---
+      if (parts[0] === 'master') {
+        const masterKey = request.headers.get('X-Master-Key') || '';
+        const expectedKey = env.MASTER_KEY || 'master123';
+
+        if (!masterKey || masterKey !== expectedKey) {
+          return jsonResponse({ ok: false, error: 'Chave Master inválida ou não autorizada.' }, 403);
+        }
+
+        // 1. Listar empresas (apenas metadados + login do admin)
+        if (parts[1] === 'empresas' && !parts[2] && method === 'GET') {
+          const { results } = await db.prepare(`
+            SELECT e.id, e.nome, e.criado_em,
+                   (SELECT u.usuario FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'admin' LIMIT 1) AS admin_usuario,
+                   (SELECT u.nome FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'admin' LIMIT 1) AS admin_nome
+            FROM empresas e
+            ORDER BY e.criado_em DESC
+          `).all();
+          return jsonResponse({ ok: true, empresas: results || [] });
+        }
+
+        // 2. Excluir empresa e todos os registros vinculados
+        if (parts[1] === 'empresas' && parts[2] && !parts[3] && method === 'DELETE') {
+          const empresaId = decodeURIComponent(parts[2]);
+          if (empresaId === 'empresa_default') {
+            return jsonResponse({ ok: false, error: 'A empresa padrão não pode ser excluída pelo painel Master.' }, 400);
+          }
+
+          await db.batch([
+            db.prepare('DELETE FROM chamados_suporte WHERE empresa_id = ?').bind(empresaId),
+            db.prepare('DELETE FROM pendencias_clientes WHERE empresa_id = ?').bind(empresaId),
+            db.prepare('DELETE FROM movimentacoes_estoque WHERE empresa_id = ?').bind(empresaId),
+            db.prepare('DELETE FROM vendas WHERE empresa_id = ?').bind(empresaId),
+            db.prepare('DELETE FROM clientes WHERE empresa_id = ?').bind(empresaId),
+            db.prepare('DELETE FROM produtos WHERE empresa_id = ?').bind(empresaId),
+            db.prepare('DELETE FROM usuarios WHERE empresa_id = ?').bind(empresaId),
+            db.prepare('DELETE FROM empresas WHERE id = ?').bind(empresaId)
+          ]);
+
+          return jsonResponse({ ok: true, deleted: empresaId });
+        }
+
+        // 3. Redefinir senha do admin de uma empresa
+        if (parts[1] === 'empresas' && parts[2] && parts[3] === 'reset-senha' && method === 'POST') {
+          const empresaId = decodeURIComponent(parts[2]);
+          const body = await request.json();
+          const novaSenha = String(body.novaSenha || '').trim();
+          if (novaSenha.length < 4) {
+            return jsonResponse({ ok: false, error: 'A nova senha deve ter pelo menos 4 caracteres.' }, 400);
+          }
+
+          const res = await db.prepare(
+            `UPDATE usuarios SET senha = ? WHERE empresa_id = ? AND perfil = 'admin'`
+          ).bind(novaSenha, empresaId).run();
+
+          return jsonResponse({ ok: true, updated: res?.meta?.changes || 0 });
+        }
+
+        return jsonResponse({ ok: false, error: 'Rota Master não encontrada.' }, 404);
+      }
+
       // 0. LISTAR EMPRESAS CADASTRADAS (público: apenas id e nome)
       if (parts[0] === 'empresas' && !parts[1] && method === 'GET') {
         const { results } = await db

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Master — Gestão de Empresas</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #22c55e;
+      --warning: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 2rem 1rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.25rem; }
+    .auth-box { max-width: 420px; margin: 4rem auto; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.4rem; }
+    input { width: 100%; padding: 0.7rem 0.9rem; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.95rem; margin-bottom: 1rem; }
+    input:focus { outline: none; border-color: var(--primary); }
+    button { border: none; border-radius: 8px; padding: 0.65rem 1rem; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: 0.15s; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: var(--danger-hover); }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { background: #334155; }
+    .btn-sm { padding: 0.45rem 0.75rem; font-size: 0.8rem; }
+    .hidden { display: none !important; }
+    .alert { padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.88rem; margin-bottom: 1rem; }
+    .alert-error { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--danger); color: #fca5a5; }
+    .alert-success { background: rgba(34, 197, 94, 0.15); border: 1px solid var(--success); color: #86efac; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
+    th, td { padding: 0.85rem 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .note { font-size: 0.82rem; color: var(--muted); margin-top: 0.5rem; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 50; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 420px; padding: 1.5rem; }
+    .modal h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- TELA DE AUTENTICAÇÃO MASTER -->
+    <section id="auth-section" class="card auth-box">
+      <h1 style="margin-bottom:0.25rem;">Painel Master</h1>
+      <p class="subtitle" style="margin-bottom:1.25rem;">Administração de empresas (sem acesso a vendas, clientes ou produtos).</p>
+      <div id="auth-error" class="alert alert-error hidden"></div>
+      <form id="master-login-form">
+        <label for="master-key-input">Chave Master (MASTER_KEY)</label>
+        <input id="master-key-input" type="password" placeholder="Digite a chave secreta" required />
+        <button type="submit" class="btn-primary" style="width:100%;">Acessar Painel</button>
+      </form>
+      <p class="note">No Cloudflare Worker, configure com: <code>npx wrangler secret put MASTER_KEY</code></p>
+    </section>
+
+    <!-- PAINEL PRINCIPAL -->
+    <section id="panel-section" class="hidden">
+      <header>
+        <div>
+          <h1>Empresas Cadastradas</h1>
+          <p class="subtitle">Visão restrita: apenas metadados, exclusão e redefinição de senha do admin.</p>
+        </div>
+        <div class="actions">
+          <button id="btn-refresh" class="btn-ghost btn-sm">Atualizar</button>
+          <a href="/" class="btn-ghost btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;">Ir para Login</a>
+          <button id="btn-logout" class="btn-danger btn-sm">Sair</button>
+        </div>
+      </header>
+
+      <div id="panel-alert" class="alert hidden"></div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Empresa</th>
+                <th>ID</th>
+                <th>Admin</th>
+                <th>Criada em</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="empresas-tbody">
+              <tr><td colspan="5" style="color:var(--muted);">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL RESET DE SENHA -->
+  <div id="reset-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Redefinir senha do Admin</h2>
+      <p id="reset-modal-subtitle" class="subtitle" style="margin-bottom:1rem;"></p>
+      <form id="reset-form">
+        <label for="nova-senha-input">Nova senha</label>
+        <input id="nova-senha-input" type="text" minlength="4" placeholder="Mínimo 4 caracteres" required />
+        <div class="modal-actions">
+          <button type="button" id="btn-gerar-senha" class="btn-ghost btn-sm">Gerar aleatória</button>
+          <button type="button" id="btn-cancel-reset" class="btn-ghost btn-sm">Cancelar</button>
+          <button type="submit" class="btn-primary btn-sm">Salvar nova senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gv_master_key_session';
+    let currentKey = sessionStorage.getItem(STORAGE_KEY) || '';
+    let selectedEmpresa = null;
+
+    const authSection = document.getElementById('auth-section');
+    const panelSection = document.getElementById('panel-section');
+    const authError = document.getElementById('auth-error');
+    const panelAlert = document.getElementById('panel-alert');
+    const tbody = document.getElementById('empresas-tbody');
+    const resetModal = document.getElementById('reset-modal');
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showPanelAlert(msg, type = 'success') {
+      panelAlert.textContent = msg;
+      panelAlert.className = `alert alert-${type}`;
+      panelAlert.classList.remove('hidden');
+      setTimeout(() => panelAlert.classList.add('hidden'), 5000);
+    }
+
+    async function apiMaster(path, options = {}) {
+      const resp = await fetch(path, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': currentKey,
+          ...(options.headers || {})
+        }
+      });
+      const text = await resp.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch {
+        throw new Error(`Resposta inválida do servidor (HTTP ${resp.status}).`);
+      }
+      if (!resp.ok || !data?.ok) {
+        throw new Error(data?.error || `Erro HTTP ${resp.status}`);
+      }
+      return data;
+    }
+
+    async function carregarEmpresas() {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Carregando...</td></tr>';
+      try {
+        const data = await apiMaster('/api/master/empresas');
+        authSection.classList.add('hidden');
+        panelSection.classList.remove('hidden');
+
+        const lista = data.empresas || [];
+        if (lista.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Nenhuma empresa cadastrada.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = lista.map(emp => {
+          const isDefault = emp.id === 'empresa_default';
+          const adminInfo = emp.admin_usuario
+            ? `${esc(emp.admin_nome || emp.admin_usuario)} <span class="badge">${esc(emp.admin_usuario)}</span>`
+            : '<span style="color:var(--muted);">Sem admin</span>';
+          return `
+            <tr>
+              <td><strong>${esc(emp.nome)}</strong> ${isDefault ? '<span class="badge">Padrão</span>' : ''}</td>
+              <td style="color:var(--muted);font-size:0.8rem;">${esc(emp.id)}</td>
+              <td>${adminInfo}</td>
+              <td style="color:var(--muted);font-size:0.82rem;">${esc(emp.criado_em || '-')}</td>
+              <td>
+                <div class="actions">
+                  <button class="btn-primary btn-sm" onclick='abrirReset(${JSON.stringify(emp.id)}, ${JSON.stringify(emp.nome)})'>Resetar senha</button>
+                  ${isDefault ? '' : `<button class="btn-danger btn-sm" onclick='excluirEmpresa(${JSON.stringify(emp.id)}, ${JSON.stringify(emp.nome)})'>Excluir</button>`}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        currentKey = '';
+        panelSection.classList.add('hidden');
+        authSection.classList.remove('hidden');
+        authError.textContent = err.message;
+        authError.classList.remove('hidden');
+      }
+    }
+
+    window.abrirReset = (id, nome) => {
+      selectedEmpresa = { id, nome };
+      document.getElementById('reset-modal-subtitle').textContent = `Empresa: ${nome} (${id})`;
+      document.getElementById('nova-senha-input').value = '';
+      resetModal.classList.remove('hidden');
+    };
+
+    window.excluirEmpresa = async (id, nome) => {
+      const confirmacao = prompt(`ATENÇÃO: Isso excluirá permanentemente a empresa "${nome}" e TODOS os dados dela.
+
+Digite EXCLUIR para confirmar:`);
+      if (confirmacao !== 'EXCLUIR') return;
+      try {
+        await apiMaster(`/api/master/empresas/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        showPanelAlert(`Empresa "${nome}" excluída com sucesso.`, 'success');
+        carregarEmpresas();
+      } catch (err) {
+        showPanelAlert(err.message, 'error');
+      }
+    };
+
+    document.getElementById('master-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      authError.classList.add('hidden');
+      currentKey = document.getElementById('master-key-input').value.trim();
+      sessionStorage.setItem(STORAGE_KEY, currentKey);
+      carregarEmpresas();
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', carregarEmpresas);
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      sessionStorage.removeItem(STORAGE_KEY);
+      currentKey = '';
+      panelSection.classList.add('hidden');
+      authSection.classList.remove('hidden');
+      document.getElementById('master-key-input').value = '';
+    });
+
+    document.getElementById('btn-cancel-reset').addEventListener('click', () => resetModal.classList.add('hidden'));
+    document.getElementById('btn-gerar-senha').addEventListener('click', () => {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+      let senha = '';
+      for (let i = 0; i < 8; i++) senha += chars[Math.floor(Math.random() * chars.length)];
+      document.getElementById('nova-senha-input').value = senha;
+    });
+
+    document.getElementById('reset-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedEmpresa) return;
+      const novaSenha = document.getElementById('nova-senha-input').value.trim();
+      try {
+        await apiMaster(`/api/master/empresas/${encodeURIComponent(selectedEmpresa.id)}/reset-senha`, {
+          method: 'POST',
+          body: JSON.stringify({ novaSenha })
+        });
+        resetModal.classList.add('hidden');
+        showPanelAlert(`Senha do admin de "${selectedEmpresa.nome}" alterada para: ${novaSenha}`, 'success');
+      } catch (err) {
+        showPanelAlert(err.message, 'error');
+      }
+    });
+
+    if (currentKey) {
+      carregarEmpresas();
+    }
+  </script>
+</body>
+</html>
