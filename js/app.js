@@ -69,10 +69,20 @@ function showLogin() {
 function startApp(user) {
   authView.classList.add('hidden');
   appLayout.classList.remove('hidden');
-  
+
   const cargoLabel = user.perfil === 'admin' ? 'Admin' : 'Vendedor';
-  userDisplay.textContent = `${user.nome} (${cargoLabel})`;
-  
+  const empresaLabel = user.empresa_nome ? ` • ${user.empresa_nome}` : '';
+  userDisplay.textContent = `${user.nome} (${cargoLabel})${empresaLabel}`;
+
+  const badge = document.getElementById('db-status-pill');
+  if (badge) {
+    const isDbOnline = Store.isDatabaseConnected();
+    badge.textContent = isDbOnline ? '● Banco Online (SQLite / D1)' : '● Modo Local (Offline)';
+    badge.style.cssText = isDbOnline
+      ? 'font-size:0.75rem;font-weight:700;padding:0.25rem 0.6rem;border-radius:999px;background:#dcfce7;color:#166534;'
+      : 'font-size:0.75rem;font-weight:700;padding:0.25rem 0.6rem;border-radius:999px;background:#fef3c7;color:#92400e;';
+  }
+
   applyPermissions(user);
   loadModule('dashboard');
 }
